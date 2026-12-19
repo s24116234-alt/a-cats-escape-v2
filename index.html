@@ -161,18 +161,33 @@
       const ovDesc = document.getElementById("ovDesc");
       const startBtn = document.getElementById("startBtn");
 
-      const SHEET_URL = "./public/assets/aistudio/char-sheet_c388ab69.jpg";
+      const ASSET_BASE = "./public/assets/aistudio/";
       const sheet = new Image();
+      const bgImg = new Image();
+      const itemsImg = new Image();
+
       let sheetReady = false;
-      sheet.onload = () => {
-        sheetReady = true;
-        hudAsset.textContent = `角色表OK (${sheet.naturalWidth}x${sheet.naturalHeight})`;
-      };
-      sheet.onerror = () => {
-        sheetReady = false;
-        hudAsset.textContent = "備用方塊模式";
-      };
-      sheet.src = SHEET_URL;
+      let bgReady = false;
+      let itemsReady = false;
+
+      function updateAssetStatus() {
+        const parts = [];
+        if (sheetReady) parts.push("角色OK");
+        if (bgReady) parts.push("背景OK");
+        if (itemsReady) parts.push("道具OK");
+        hudAsset.textContent = parts.length ? parts.join(" / ") : "備用方塊模式";
+      }
+
+      sheet.onload = () => { sheetReady = true; updateAssetStatus(); };
+      sheet.onerror = () => { sheetReady = false; updateAssetStatus(); };
+      bgImg.onload = () => { bgReady = true; updateAssetStatus(); };
+      bgImg.onerror = () => { bgReady = false; updateAssetStatus(); };
+      itemsImg.onload = () => { itemsReady = true; updateAssetStatus(); };
+      itemsImg.onerror = () => { itemsReady = false; updateAssetStatus(); };
+
+      sheet.src = ASSET_BASE + "char-sheet_c388ab69.jpg";
+      bgImg.src = ASSET_BASE + "bg.png_8be216ba.jpeg";
+      itemsImg.src = ASSET_BASE + "items_76f5a90e.jpg";
 
       const STAGES = [
         {
@@ -183,7 +198,7 @@
             { x: 540, y: 330, w: 160, h: 36, tipped: false },
           ],
           clerks: [
-            { x: 520, y: 150, vx: 1.4, vy: 0, minX: 300, maxX: 760, stun: 0, hissPush: 0 },
+            { x: 520, y: 150, vx: 1.4, vy: 0, minX: 300, maxX: 760, stun: 0 },
           ],
         },
         {
@@ -195,8 +210,8 @@
             { x: 670, y: 360, w: 130, h: 36, tipped: false },
           ],
           clerks: [
-            { x: 420, y: 130, vx: 1.8, vy: 0, minX: 220, maxX: 780, stun: 0, hissPush: 0 },
-            { x: 720, y: 430, vx: -1.6, vy: 0, minX: 360, maxX: 860, stun: 0, hissPush: 0 },
+            { x: 420, y: 130, vx: 1.8, vy: 0, minX: 220, maxX: 780, stun: 0 },
+            { x: 720, y: 430, vx: -1.6, vy: 0, minX: 360, maxX: 860, stun: 0 },
           ],
         },
         {
@@ -209,15 +224,15 @@
             { x: 660, y: 390, w: 140, h: 36, tipped: false },
           ],
           clerks: [
-            { x: 350, y: 140, vx: 2.1, vy: 0, minX: 180, maxX: 790, stun: 0, hissPush: 0 },
-            { x: 620, y: 295, vx: -2.0, vy: 0, minX: 260, maxX: 840, stun: 0, hissPush: 0 },
-            { x: 760, y: 455, vx: -1.8, vy: 0, minX: 420, maxX: 890, stun: 0, hissPush: 0 },
+            { x: 350, y: 140, vx: 2.1, vy: 0, minX: 180, maxX: 790, stun: 0 },
+            { x: 620, y: 295, vx: -2.0, vy: 0, minX: 260, maxX: 840, stun: 0 },
+            { x: 760, y: 455, vx: -1.8, vy: 0, minX: 420, maxX: 890, stun: 0 },
           ],
         },
       ];
 
       const keys = {};
-      let state = "title"; // title | playing | win | lose
+      let state = "title";
       let stageIdx = 0;
       let alertMeter = 0;
       let hissCd = 0;
@@ -243,7 +258,7 @@
 
       function triggerHiss() {
         if (state !== "playing" || hissCd > 0) return;
-        hissCd = 180; // 3s @ 60fps
+        hissCd = 180;
         hissEffect = 24;
         for (const c of clerks) {
           const d = Math.hypot(c.x - cat.x, c.y - cat.y);
@@ -275,17 +290,10 @@
 
       window.addEventListener("keydown", (e) => {
         keys[e.key] = true;
-        if (e.code === "Space") {
-          e.preventDefault();
-          triggerHiss();
-        }
-        if (e.key === "e" || e.key === "E") {
-          triggerTipShelf();
-        }
+        if (e.code === "Space") { e.preventDefault(); triggerHiss(); }
+        if (e.key === "e" || e.key === "E") { triggerTipShelf(); }
       });
-      window.addEventListener("keyup", (e) => {
-        keys[e.key] = false;
-      });
+      window.addEventListener("keyup", (e) => { keys[e.key] = false; });
 
       document.querySelectorAll("[data-key]").forEach((btn) => {
         const k = btn.dataset.key;
@@ -311,27 +319,18 @@
       function update() {
         if (state !== "playing") return;
 
-        let dx = 0;
-        let dy = 0;
+        let dx = 0, dy = 0;
         if (keys["ArrowLeft"] || keys["a"] || keys["A"]) dx -= 1;
         if (keys["ArrowRight"] || keys["d"] || keys["D"]) dx += 1;
         if (keys["ArrowUp"] || keys["w"] || keys["W"]) dy -= 1;
         if (keys["ArrowDown"] || keys["s"] || keys["S"]) dy += 1;
-        if (dx && dy) {
-          dx *= Math.SQRT1_2;
-          dy *= Math.SQRT1_2;
-        }
+        if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
 
         const nextX = Math.max(30, Math.min(canvas.width - 30, cat.x + dx * cat.speed));
         const nextY = Math.max(30, Math.min(canvas.height - 30, cat.y + dy * cat.speed));
 
-        const blocked = shelves.some((s) =>
-          rectCircleCollide(s.x, s.y, s.w, s.h, nextX, nextY, cat.r)
-        );
-        if (!blocked) {
-          cat.x = nextX;
-          cat.y = nextY;
-        }
+        const blocked = shelves.some((s) => rectCircleCollide(s.x, s.y, s.w, s.h, nextX, nextY, cat.r));
+        if (!blocked) { cat.x = nextX; cat.y = nextY; }
 
         if (hissCd > 0) hissCd--;
         if (hissEffect > 0) hissEffect--;
@@ -339,21 +338,12 @@
 
         let spotted = false;
         for (const c of clerks) {
-          if (c.stun > 0) {
-            c.stun--;
-            continue;
-          }
+          if (c.stun > 0) { c.stun--; continue; }
           c.x += c.vx;
           if (c.x < c.minX || c.x > c.maxX) c.vx *= -1;
-
           const dist = Math.hypot(cat.x - c.x, cat.y - c.y);
-          if (dist < 175) {
-            spotted = true;
-            alertMeter += dist < 68 ? 4.2 : 1.5;
-          }
-          if (dist < 42) {
-            alertMeter = 100;
-          }
+          if (dist < 175) { spotted = true; alertMeter += dist < 68 ? 4.2 : 1.5; }
+          if (dist < 42) { alertMeter = 100; }
         }
         if (!spotted) alertMeter = Math.max(0, alertMeter - 0.8);
         hudAlert.textContent = `${Math.min(100, Math.round(alertMeter))}%`;
@@ -380,9 +370,9 @@
         }
       }
 
-      function drawSpriteOrBox(sx, sy, sw, sh, dx, dy, dw, dh, fallbackColor, label) {
-        if (sheetReady) {
-          ctx.drawImage(sheet, sx, sy, sw, sh, dx, dy, dw, dh);
+      function drawSpriteOrBox(img, ready, sx, sy, sw, sh, dx, dy, dw, dh, fallbackColor, label) {
+        if (ready && img.naturalWidth > 0) {
+          ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
         } else {
           ctx.fillStyle = fallbackColor;
           ctx.fillRect(dx, dy, dw, dh);
@@ -395,18 +385,15 @@
       function draw() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        // Floor tiles
-        ctx.fillStyle = "#2b2133";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.strokeStyle = "rgba(255,255,255,0.05)";
-        for (let x = 0; x < canvas.width; x += 48) {
-          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
-        }
-        for (let y = 0; y < canvas.height; y += 48) {
-          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+        if (bgReady && bgImg.naturalWidth > 0) {
+          ctx.globalAlpha = 0.35;
+          ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.fillStyle = "#2b2133";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
 
-        // Exit
         ctx.fillStyle = "rgba(82, 183, 136, 0.28)";
         ctx.fillRect(exitBox.x, exitBox.y, exitBox.w, exitBox.h);
         ctx.strokeStyle = "#52b788";
@@ -416,10 +403,17 @@
         ctx.font = "18px DotGothic16, sans-serif";
         ctx.fillText("EXIT", exitBox.x + 20, exitBox.y + 48);
 
-        // Shelves
         for (const s of shelves) {
-          ctx.fillStyle = s.tipped ? "#6c584c" : "#b07d4f";
-          ctx.fillRect(s.x, s.y, s.w, s.h);
+          if (itemsReady && itemsImg.naturalWidth > 0) {
+            ctx.drawImage(itemsImg, 0, 0, itemsImg.naturalWidth, itemsImg.naturalHeight, s.x, s.y, s.w, s.h);
+            if (s.tipped) {
+              ctx.fillStyle = "rgba(20, 16, 26, 0.55)";
+              ctx.fillRect(s.x, s.y, s.w, s.h);
+            }
+          } else {
+            ctx.fillStyle = s.tipped ? "#6c584c" : "#b07d4f";
+            ctx.fillRect(s.x, s.y, s.w, s.h);
+          }
           ctx.strokeStyle = "#2b1d14";
           ctx.lineWidth = 2;
           ctx.strokeRect(s.x, s.y, s.w, s.h);
@@ -428,7 +422,6 @@
           ctx.fillText(s.tipped ? "已絆倒" : "貨架 [E]", s.x + 12, s.y + 23);
         }
 
-        // Clerks
         for (const c of clerks) {
           if (c.stun <= 0) {
             ctx.fillStyle = "rgba(255, 89, 94, 0.16)";
@@ -437,16 +430,10 @@
             ctx.fill();
           }
           drawSpriteOrBox(
-            sheet.naturalWidth * 0.52,
-            sheet.naturalHeight * 0.12,
-            sheet.naturalWidth * 0.11,
-            sheet.naturalHeight * 0.28,
-            c.x - 28,
-            c.y - 34,
-            56,
-            68,
-            "#ff595e",
-            "店員"
+            sheet, sheetReady,
+            sheet.naturalWidth * 0.52, sheet.naturalHeight * 0.12,
+            sheet.naturalWidth * 0.11, sheet.naturalHeight * 0.28,
+            c.x - 28, c.y - 34, 56, 68, "#ff595e", "店員"
           );
           if (c.stun > 0) {
             ctx.fillStyle = "#ffd166";
@@ -455,7 +442,6 @@
           }
         }
 
-        // Hiss wave
         if (hissEffect > 0) {
           ctx.strokeStyle = "#ffd166";
           ctx.lineWidth = 4;
@@ -464,26 +450,15 @@
           ctx.stroke();
         }
 
-        // Cat (阿橘)
         drawSpriteOrBox(
-          sheet.naturalWidth * 0.04,
-          sheet.naturalHeight * 0.14,
-          sheet.naturalWidth * 0.11,
-          sheet.naturalHeight * 0.22,
-          cat.x - 28,
-          cat.y - 28,
-          56,
-          56,
-          "#ff9f43",
-          "阿橘"
+          sheet, sheetReady,
+          sheet.naturalWidth * 0.04, sheet.naturalHeight * 0.14,
+          sheet.naturalWidth * 0.11, sheet.naturalHeight * 0.22,
+          cat.x - 28, cat.y - 28, 56, 56, "#ff9f43", "阿橘"
         );
       }
 
-      function loop() {
-        update();
-        draw();
-        requestAnimationFrame(loop);
-      }
+      function loop() { update(); draw(); requestAnimationFrame(loop); }
       loadStage(0);
       loop();
     </script>
