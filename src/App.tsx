@@ -112,7 +112,7 @@ export default function App() {
     return () => cancelAnimationFrame(animId);
   }, [gameState.status, currentLevelIdx]);
 
-  // Window resize handler
+  // Window & container resize handler
   useEffect(() => {
     const handleResize = () => {
       if (engineRef.current) {
@@ -120,7 +120,16 @@ export default function App() {
       }
     };
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    const canvas = canvasRef.current;
+    let observer: ResizeObserver | null = null;
+    if (canvas && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(handleResize);
+      observer.observe(canvas);
+    }
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      observer?.disconnect();
+    };
   }, []);
 
   // Keyboard Event Handlers
@@ -243,7 +252,7 @@ export default function App() {
         {/* Game Canvas */}
         <canvas
           ref={canvasRef}
-          className="w-full h-full object-cover block"
+          className="w-full h-full block"
           style={{ imageRendering: 'pixelated' }}
         />
 

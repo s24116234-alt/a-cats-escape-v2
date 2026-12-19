@@ -1,5 +1,5 @@
 // Sprite coordinate reference based on the 2x2 sprite sheet:
-// /public/assets/aistudio/Gemini_Generated_Image_bg1hsobg1hsobg1h_8d4ce345.jfif
+// /public/assets/aistudio/char-sheet_c388ab69.jpg
 // Total image resolution: typically ~1024x1024 or ~1792x1024 depending on generation.
 // We can use normalized (0-1) coordinates or auto-detect dimensions in canvas!
 
@@ -10,14 +10,15 @@ export interface SpriteRect {
   h: number; // 0 to 1
 }
 
-// Normalized bounds inside Gemini_Generated_Image_bg1hsobg1hsobg1h_8d4ce345.png:
+// Normalized bounds inside char-sheet_c388ab69.jpg:
 // Top-Left (0, 0, 0.5, 0.5): Cat (阿橘)
 // Top-Right (0.5, 0, 0.5, 0.5): Clerk (店員)
 // Bottom-Left (0, 0.5, 0.5, 0.5): Customer (顧客)
 // Bottom-Right (0.5, 0.5, 0.5, 0.5): Interactive items & Heisei props
 
-export const SPRITE_SHEET_URL = './Gemini_Generated_Image_bg1hsobg1hsobg1h_8d4ce345.png';
-export const SCENE_MOCKUP_URL = './Gemini_Generated_Image_ch2gt8ch2gt8ch2g_44b3ebc3.png';
+export const SPRITE_SHEET_URL = '/assets/aistudio/char-sheet_c388ab69.jpg';
+export const SCENE_MOCKUP_URL = '/assets/aistudio/bg.png_8be216ba.jpeg';
+export const RECOVERY_ITEMS_SHEET_URL = '/assets/aistudio/items_76f5a90e.jpg';
 
 export const SPRITE_REGIONS = {
   // Cat

@@ -49,6 +49,9 @@ export class GameEngine {
   public cameraX = 0;
   public viewportWidth = 960;
   public viewportHeight = 540;
+  private readonly logicalHeight = 580;
+  private worldScale = 1;
+  private logicalWidth = 960;
 
   // Visuals & Assets
   private spriteSheetImg: HTMLImageElement | null = null;
@@ -109,21 +112,32 @@ export class GameEngine {
   }
 
   private loadAssets() {
-    this.spriteSheetImg = new Image();
-    this.spriteSheetImg.src = SPRITE_SHEET_URL;
-    this.spriteSheetImg.onload = () => {
-      this.isSpriteLoaded = true;
+    const img = new Image();
+    img.onload = () => {
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        this.isSpriteLoaded = true;
+      }
     };
+    img.onerror = () => {
+      this.isSpriteLoaded = false;
+    };
+    img.src = SPRITE_SHEET_URL;
+    this.spriteSheetImg = img;
+    if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      this.isSpriteLoaded = true;
+    }
   }
 
   public resize() {
     const dpr = window.devicePixelRatio || 1;
     this.viewportWidth = this.canvas.clientWidth || 960;
     this.viewportHeight = this.canvas.clientHeight || 540;
+    this.worldScale = Math.max(0.1, this.viewportHeight / this.logicalHeight);
+    this.logicalWidth = this.viewportWidth / this.worldScale;
 
-    this.canvas.width = this.viewportWidth * dpr;
-    this.canvas.height = this.viewportHeight * dpr;
-    this.ctx.scale(dpr, dpr);
+    this.canvas.width = Math.round(this.viewportWidth * dpr);
+    this.canvas.height = Math.round(this.viewportHeight * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.ctx.imageSmoothingEnabled = false;
   }
 
@@ -357,7 +371,7 @@ export class GameEngine {
   }
 
   private loop = (time: number) => {
-    const dt = Math.min((time - this.lastTime) / 1000, 0.1);
+    const dt = Math.max(0, Math.min((time - this.lastTime) / 1000, 0.05));
     this.lastTime = time;
 
     if (this.state.status === 'playing') {
@@ -496,6 +510,7 @@ export class GameEngine {
       }
     }
 
+    const prevBottom = this.cat.y + this.cat.h;
     this.cat.vy += 1200 * dt;
     this.cat.x += this.cat.vx * dt;
     this.cat.y += this.cat.vy * dt;
@@ -503,16 +518,17 @@ export class GameEngine {
     if (this.cat.x < 20) this.cat.x = 20;
     if (this.cat.x > this.level.worldWidth - 50) this.cat.x = this.level.worldWidth - 50;
 
-    // Platform collisions
+    // Platform collisions (swept top-surface check prevents tunneling on frame hitches)
     const prevVy = this.cat.vy;
+    const nextBottom = this.cat.y + this.cat.h;
     this.cat.isGrounded = false;
     for (const plat of this.level.platforms) {
       if (
         this.cat.x + this.cat.w > plat.x &&
         this.cat.x < plat.x + plat.w &&
-        this.cat.y + this.cat.h >= plat.y &&
-        this.cat.y + this.cat.h <= plat.y + 24 &&
-        this.cat.vy >= 0
+        this.cat.vy >= 0 &&
+        prevBottom <= plat.y + 12 &&
+        nextBottom >= plat.y
       ) {
         this.cat.y = plat.y - this.cat.h;
         this.cat.vy = 0;
@@ -526,10 +542,18 @@ export class GameEngine {
       }
     }
 
+    // Safety floor clamp so the cat can never fall below the stage floor
+    const floorY = 500;
+    if (this.cat.y + this.cat.h > floorY) {
+      this.cat.y = floorY - this.cat.h;
+      this.cat.vy = 0;
+      this.cat.isGrounded = true;
+    }
+
     // Camera follow
-    const targetCamX = this.cat.x - this.viewportWidth * 0.35;
+    const targetCamX = this.cat.x - this.logicalWidth * 0.35;
     this.cameraX += (targetCamX - this.cameraX) * 0.1;
-    this.cameraX = Math.max(0, Math.min(this.cameraX, this.level.worldWidth - this.viewportWidth));
+    this.cameraX = Math.max(0, Math.min(this.cameraX, Math.max(0, this.level.worldWidth - this.logicalWidth)));
 
     // Nearby Trap & Button checks
     this.nearbyTrap = null;
@@ -1301,6 +1325,7 @@ export class GameEngine {
     ctx.clearRect(0, 0, this.viewportWidth, this.viewportHeight);
 
     ctx.save();
+    ctx.scale(this.worldScale, this.worldScale);
     ctx.translate(-this.cameraX, 0);
 
     // 1. Stage-Themed Background
@@ -1342,7 +1367,7 @@ export class GameEngine {
     if (theme === 'aquarium') {
       // Deep Blue Aquatic Salon
       ctx.fillStyle = this.state.alarmActive ? '#1e1b4b' : '#0c2340';
-      ctx.fillRect(this.cameraX, 0, this.viewportWidth, 500);
+      ctx.fillRect(this.cameraX, 0, this.logicalWidth, 500);
 
       // Water light caustic reflections
       ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
@@ -1374,7 +1399,7 @@ export class GameEngine {
     } else if (theme === 'salon') {
       // Midnight Dim Salon
       ctx.fillStyle = this.state.alarmActive ? '#450a0a' : '#111827';
-      ctx.fillRect(this.cameraX, 0, this.viewportWidth, 500);
+      ctx.fillRect(this.cameraX, 0, this.logicalWidth, 500);
 
       // Neon Sign "寵物美容"
       ctx.fillStyle = '#db2777';
@@ -1421,7 +1446,7 @@ export class GameEngine {
     } else if (theme === 'mega_mall') {
       // Grand Bright Mega Mall
       ctx.fillStyle = this.state.alarmActive ? '#fee2e2' : '#f8fafc';
-      ctx.fillRect(this.cameraX, 0, this.viewportWidth, 500);
+      ctx.fillRect(this.cameraX, 0, this.logicalWidth, 500);
 
       // Huge Red Signs "巨大ペットモール 寵物廣場"
       for (let sx = 400; sx < this.level.worldWidth - 500; sx += 800) {
@@ -1446,7 +1471,7 @@ export class GameEngine {
     } else {
       // Stage 1: Warm beige retro pet shop
       ctx.fillStyle = this.state.alarmActive ? '#fee2e2' : '#f5efe6';
-      ctx.fillRect(this.cameraX, 0, this.viewportWidth, 500);
+      ctx.fillRect(this.cameraX, 0, this.logicalWidth, 500);
 
       ctx.fillStyle = '#e2e8f0';
       ctx.fillRect(0, 40, this.level.worldWidth, 12);
@@ -1769,7 +1794,7 @@ export class GameEngine {
           ctx.fillStyle = '#db2777';
           ctx.fillRect(trap.x + 28, trap.y + 13, 8, 12); // nozzle
           ctx.restore();
-        } else if (this.isSpriteLoaded && this.spriteSheetImg) {
+        } else if (this.isSpriteLoaded && this.spriteSheetImg && this.spriteSheetImg.naturalWidth > 0 && this.spriteSheetImg.naturalHeight > 0) {
           let region = SPRITE_REGIONS.cansTower;
           if (trap.type === 'cans') {
             region = trap.hasFallen ? SPRITE_REGIONS.cansTumbled : SPRITE_REGIONS.cansTower;
@@ -1921,7 +1946,7 @@ export class GameEngine {
       ctx.fill();
       ctx.restore();
 
-      if (this.isSpriteLoaded && this.spriteSheetImg) {
+      if (this.isSpriteLoaded && this.spriteSheetImg && this.spriteSheetImg.naturalWidth > 0 && this.spriteSheetImg.naturalHeight > 0) {
         const region =
           item.type === 'tamagotchi'
             ? SPRITE_REGIONS.tamagotchi
@@ -2199,7 +2224,7 @@ export class GameEngine {
       }
 
       // Sprite
-      if (this.isSpriteLoaded && this.spriteSheetImg) {
+      if (this.isSpriteLoaded && this.spriteSheetImg && this.spriteSheetImg.naturalWidth > 0 && this.spriteSheetImg.naturalHeight > 0) {
         let region =
           human.type === 'clerk' ? SPRITE_REGIONS.clerkSide : SPRITE_REGIONS.customerSide;
 
@@ -2279,7 +2304,7 @@ export class GameEngine {
     }
 
     ctx.translate(cat.x + cat.w / 2, cat.y + cat.h / 2);
-    if (cat.facing === 'left') {
+    if (cat.facing === 'right') {
       ctx.scale(-1, 1);
     }
 
@@ -2287,7 +2312,7 @@ export class GameEngine {
       ctx.translate(0, Math.sin(cat.walkFrame * 2) * 3);
     }
 
-    if (this.isSpriteLoaded && this.spriteSheetImg) {
+    if (this.isSpriteLoaded && this.spriteSheetImg && this.spriteSheetImg.naturalWidth > 0 && this.spriteSheetImg.naturalHeight > 0) {
       let region = SPRITE_REGIONS.catWalkSide;
       if (cat.state === 'hiss') {
         region = SPRITE_REGIONS.catHiss;
